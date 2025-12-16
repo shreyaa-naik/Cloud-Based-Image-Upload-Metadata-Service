@@ -302,35 +302,8 @@ To stop LocalStack:
 docker-compose down
 ```
 
-## Deployment to AWS
 
-1. Configure AWS CLI with your credentials:
-```powershell
-aws configure
-```
 
-2. Create necessary IAM roles and policies
-3. Create S3 bucket and DynamoDB table in AWS
-4. Update environment variables in `deploy.sh`
-5. Run deployment script:
-```powershell
-.\deploy.sh
-```
 
-## API Documentation
-
-Full API documentation is available in `openapi.yaml`. You can view it using:
-- Swagger Editor: [editor.swagger.io](https://editor.swagger.io/)
-- Import the `openapi.yaml` file
-
-## Support
-
-For queries, contact:
-- WhatsApp: 9886498481
-- Email: shricharan@unloadin.com
-
-## License
-
-This project is provided as-is for educational and development purposes.
 
 
