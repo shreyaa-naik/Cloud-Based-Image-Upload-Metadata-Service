@@ -1,0 +1,264 @@
+openapi: 3.0.0
+info:
+  title: Cloud-Based Image Upload & Metadata Service
+  description: A scalable, cloud-native service for image upload, storage, and metadata management
+  version: 1.0.0
+servers:
+  - url: http://localhost:4566/restapis/{apiId}/{stage}/_user_request_
+    description: LocalStack Development Server
+  - url: https://api.example.com
+    description: Production Server
+
+paths:
+  /images/upload:
+    post:
+      summary: Upload an image
+      description: Generates a presigned S3 URL for image upload and saves metadata to DynamoDB
+      operationId: uploadImage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - user_id
+              properties:
+                user_id:
+                  type: string
+                  description: Unique identifier for the user
+                  example: "user123"
+                content_type:
+                  type: string
+                  description: MIME type of the image
+                  default: "image/jpeg"
+                  example: "image/jpeg"
+                tags:
+                  type: array
+                  items:
+                    type: string
+                  description: Tags associated with the image
+                  example: ["nature", "landscape"]
+                description:
+                  type: string
+                  description: Description of the image
+                  example: "Beautiful landscape photo"
+      responses:
+        '200':
+          description: Successfully generated presigned URL
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  image_id:
+                    type: string
+                    example: "550e8400-e29b-41d4-a716-446655440000"
+                  presigned_url:
+                    type: string
+                    format: uri
+                    example: "https://s3.amazonaws.com/bucket/images/user123/550e8400-e29b-41d4-a716-446655440000?AWSAccessKeyId=..."
+                  expires_in:
+                    type: integer
+                    description: URL expiration time in seconds
+                    example: 3600
+        '400':
+          description: Bad request - missing required fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /images:
+    get:
+      summary: List images
+      description: Retrieve a list of images with optional filtering by user_id, tag, or date range
+      operationId: listImages
+      parameters:
+        - name: user_id
+          in: query
+          description: Filter by user ID
+          required: false
+          schema:
+            type: string
+          example: "user123"
+        - name: tag
+          in: query
+          description: Filter by tag
+          required: false
+          schema:
+            type: string
+          example: "nature"
+        - name: start_date
+          in: query
+          description: Filter by start date (Unix timestamp)
+          required: false
+          schema:
+            type: integer
+          example: 1609459200
+        - name: end_date
+          in: query
+          description: Filter by end date (Unix timestamp)
+          required: false
+          schema:
+            type: integer
+          example: 1640995200
+      responses:
+        '200':
+          description: Successfully retrieved images
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  images:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ImageMetadata'
+                  count:
+                    type: integer
+                    example: 10
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /images/{id}/download:
+    get:
+      summary: Download an image
+      description: Returns a presigned URL for viewing or downloading a specific image
+      operationId: downloadImage
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Image ID
+          schema:
+            type: string
+          example: "550e8400-e29b-41d4-a716-446655440000"
+      responses:
+        '200':
+          description: Successfully generated presigned download URL
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  image_id:
+                    type: string
+                    example: "550e8400-e29b-41d4-a716-446655440000"
+                  presigned_url:
+                    type: string
+                    format: uri
+                    example: "https://s3.amazonaws.com/bucket/images/user123/550e8400-e29b-41d4-a716-446655440000?AWSAccessKeyId=..."
+                  metadata:
+                    $ref: '#/components/schemas/ImageMetadata'
+                  expires_in:
+                    type: integer
+                    example: 3600
+        '404':
+          description: Image not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /images/{id}:
+    delete:
+      summary: Delete an image
+      description: Removes an image from S3 and its metadata from DynamoDB
+      operationId: deleteImage
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Image ID
+          schema:
+            type: string
+          example: "550e8400-e29b-41d4-a716-446655440000"
+      responses:
+        '200':
+          description: Successfully deleted image
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: "Image deleted successfully"
+                  image_id:
+                    type: string
+                    example: "550e8400-e29b-41d4-a716-446655440000"
+        '404':
+          description: Image not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+components:
+  schemas:
+    ImageMetadata:
+      type: object
+      properties:
+        image_id:
+          type: string
+          description: Unique identifier for the image
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        user_id:
+          type: string
+          description: User who uploaded the image
+          example: "user123"
+        s3_key:
+          type: string
+          description: S3 object key
+          example: "images/user123/550e8400-e29b-41d4-a716-446655440000"
+        content_type:
+          type: string
+          description: MIME type of the image
+          example: "image/jpeg"
+        upload_time:
+          type: integer
+          description: Unix timestamp of upload time
+          example: 1609459200
+        tags:
+          type: array
+          items:
+            type: string
+          description: Tags associated with the image
+          example: ["nature", "landscape"]
+        description:
+          type: string
+          description: Description of the image
+          example: "Beautiful landscape photo"
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+          description: Error message
+          example: "Image not found"
+
+
